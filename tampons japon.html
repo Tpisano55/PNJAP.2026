@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🗺️ Tampons Japon 2026</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1208;
+    --red: #c0392b;
+    --gold: #b8860b;
+    --paper: #fdf6ec;
+    --paper2: #f5ead8;
+    --muted: #8a7a6a;
+    --line: #e0d0b8;
+    --green: #2d6a4f;
+    --blue: #1a6b8a;
+    --purple: #6b3fa0;
+    --orange: #d4580a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--paper); color: var(--ink); font-family: -apple-system, 'Hiragino Sans', sans-serif; min-height: 100vh; }
+
+  /* HEADER */
+  .header {
+    background: var(--ink);
+    color: white;
+    padding: 14px 16px 10px;
+    position: sticky; top: 0; z-index: 1000;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-size: 17px; font-weight: 800; letter-spacing: 0.5px; }
+  .header h1 span { color: #e8b84b; }
+  .progress-bar-wrap { margin-top: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; height: 5px; }
+  .progress-bar { background: #e8b84b; height: 5px; border-radius: 4px; transition: width 0.4s; width: 0%; }
+  .progress-label { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+
+  /* TABS */
+  .tabs { display: flex; background: var(--ink); border-top: 1px solid rgba(255,255,255,0.1); }
+  .tab { flex: 1; padding: 10px 4px; text-align: center; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); cursor: pointer; border: none; background: none; }
+  .tab.active { color: #e8b84b; border-bottom: 2px solid #e8b84b; }
+
+  /* MAP */
+  #map { height: 38vh; width: 100%; display: none; }
+  #map.visible { display: block; }
+  .map-btn {
+    position: absolute; z-index: 900;
+    background: white; border: none;
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; font-weight: 700;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    cursor: pointer; color: var(--ink);
+  }
+  .map-btn.locate { bottom: 16px; right: 16px; background: var(--red); color: white; }
+  .map-btn.filter { bottom: 16px; left: 16px; }
+  .map-container { position: relative; display: none; }
+  .map-container.visible { display: block; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 8px; padding: 12px 14px; overflow-x: auto; scrollbar-width: none; background: var(--paper2); border-bottom: 1px solid var(--line); }
+  .filters::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    flex-shrink: 0; padding: 6px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 700; border: 2px solid var(--line);
+    background: white; color: var(--muted); cursor: pointer;
+    white-space: nowrap;
+  }
+  .filter-chip.active { border-color: var(--red); background: var(--red); color: white; }
+
+  /* CITY SECTIONS */
+  .city-section { margin-bottom: 4px; }
+  .city-header {
+    padding: 10px 16px 8px;
+    background: var(--paper2);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer;
+  }
+  .city-name { font-size: 14px; font-weight: 800; }
+  .city-count { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .city-toggle { font-size: 12px; color: var(--muted); }
+  .city-body { display: block; }
+  .city-body.collapsed { display: none; }
+
+  /* STAMP CARDS */
+  .stamp-card {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: flex-start;
+    background: white;
+    transition: background 0.2s;
+  }
+  .stamp-card.done { background: #f0faf5; }
+  .stamp-card.done .stamp-name { text-decoration: line-through; color: var(--muted); }
+
+  .stamp-check {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2.5px solid var(--line);
+    background: white; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; cursor: pointer; margin-top: 2px;
+    transition: all 0.2s;
+  }
+  .stamp-check.checked { background: var(--green); border-color: var(--green); color: white; }
+
+  .stamp-info { flex: 1; min-width: 0; }
+  .stamp-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+  .stamp-type {
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .type-goshuin { background: #fde8e8; color: var(--red); }
+  .type-eki { background: #e8f4fd; color: var(--blue); }
+  .type-manhole { background: #f0e8fd; color: var(--purple); }
+  .type-rally { background: #fdf3e8; color: var(--orange); }
+  .type-kinen { background: #e8fdf0; color: var(--green); }
+
+  .stamp-name { font-size: 14px; font-weight: 700; }
+  .stamp-place { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .stamp-note { font-size: 12px; color: var(--ink); line-height: 1.4; margin-bottom: 6px; }
+  .stamp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .stamp-tag { font-size: 10px; color: var(--muted); background: var(--paper2); padding: 2px 7px; border-radius: 8px; }
+
+  .stamp-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .stamp-btn {
+    font-size: 12px; padding: 6px 12px; border-radius: 8px; border: none;
+    font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .btn-maps { background: #e8f4fd; color: var(--blue); }
+  .btn-info { background: var(--paper2); color: var(--muted); }
+
+  /* EMPTY STATE */
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: grid; grid-template-columns: repeat(5,1fr);
+    background: white; border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .stat-item { text-align: center; }
+  .stat-num { font-size: 18px; font-weight: 900; }
+  .stat-lbl { font-size: 9px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+  .stat-item.s-goshuin .stat-num { color: var(--red); }
+  .stat-item.s-eki .stat-num { color: var(--blue); }
+  .stat-item.s-manhole .stat-num { color: var(--purple); }
+  .stat-item.s-rally .stat-num { color: var(--orange); }
+  .stat-item.s-kinen .stat-num { color: var(--green); }
+
+  /* LEAFLET CUSTOM */
+  .leaflet-popup-content { font-size: 13px; }
+  .popup-type { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 8px; display: inline-block; margin-bottom: 4px; }
+  .popup-name { font-size: 14px; font-weight: 800; margin-bottom: 2px; }
+  .popup-maps { display: block; margin-top: 6px; font-size: 12px; color: var(--blue); font-weight: 700; }
+
+  /* LOCATE PULSE */
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+  .locating { animation: pulse 1s infinite; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>🗾 Tampons <span>Japon 2026</span></h1>
+    <span id="total-done" style="font-size:13px;color:#e8b84b;font-weight:800;">0 / 0</span>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+  <div class="progress-label" id="progress-label">Chargement...</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('list')">📋 Liste</button>
+  <button class="tab" onclick="switchTab('map')">🗺️ Carte</button>
+  <button class="tab" onclick="switchTab('stats')">📊 Stats</button>
+</div>
+
+<!-- MAP VIEW -->
+<div class="map-container" id="map-container">
+  <div id="map"></div>
+  <button class="map-btn locate" id="locate-btn" onclick="locateMe()">📍 Ma position</button>
+</div>
+
+<!-- FILTERS -->
+<div class="filters" id="filters-bar">
+  <button class="filter-chip active" onclick="setFilter('all',this)">Tous</button>
+  <button class="filter-chip" onclick="setFilter('goshuin',this)">🔴 Goshuin</button>
+  <button class="filter-chip" onclick="setFilter('eki',this)">🔵 Eki stamp</button>
+  <button class="filter-chip" onclick="setFilter('manhole',this)">🟣 Manhole</button>
+  <button class="filter-chip" onclick="setFilter('rally',this)">🟠 Stamp rally</button>
+  <button class="filter-chip" onclick="setFilter('kinen',this)">🟢 Kinen</button>
+  <button class="filter-chip" onclick="setFilter('done',this)">✅ Collectés</button>
+</div>
+
+<!-- STATS VIEW -->
+<div id="stats-view" style="display:none; padding:16px;">
+  <div class="stats-bar" style="border-radius:12px; overflow:hidden; margin-bottom:16px;">
+    <div class="stat-item s-goshuin"><div class="stat-num" id="s-goshuin">0</div><div class="stat-lbl">Goshuin</div></div>
+    <div class="stat-item s-eki"><div class="stat-num" id="s-eki">0</div><div class="stat-lbl">Eki</div></div>
+    <div class="stat-item s-manhole"><div class="stat-num" id="s-manhole">0</div><div class="stat-lbl">Manhole</div></div>
+    <div class="stat-item s-rally"><div class="stat-num" id="s-rally">0</div><div class="stat-lbl">Rally</div></div>
+    <div class="stat-item s-kinen"><div class="stat-num" id="s-kinen">0</div><div class="stat-lbl">Kinen</div></div>
+  </div>
+  <div id="stats-city-list"></div>
+</div>
+
+<!-- LIST VIEW -->
+<div id="list-view"></div>
+
+<script>
+// =============================================
+// DATA — Tampons par ville / étape
+// =============================================
+const TAMPONS = [
+  // ---- OSAKA ----
+  { id:'o1', ville:'Osaka', type:'goshuin', nom:'Sumiyoshi Taisha', lieu:'Sanctuaire Sumiyoshi', note:'L\'un des plus anciens sanctuaires du Japon. Goshuin magnifique avec le pont Taiko. Carnet dispo sur place.', lat:34.6134, lng:135.4938, maps:'https://maps.google.com/?q=Sumiyoshi+Taisha+Osaka', gratuit:true },
+  { id:'o2', ville:'Osaka', type:'goshuin', nom:'Shitennoji', lieu:'Temple Shitennoji', note:'Premier temple bouddhiste officiel du Japon (593). Goshuin élaboré. Carnet en vente sur place.', lat:34.6541, lng:135.5162, maps:'https://maps.google.com/?q=Shitennoji+Osaka', gratuit:false, prix:'~300¥' },
+  { id:'o3', ville:'Osaka', type:'eki', nom:'Eki stamp — Osaka', lieu:'Gare JR Osaka (guichet)', note:'Tampon JR disponible au guichet principal ou espace voyageurs. Gratuit, encre fournie.', lat:34.7024, lng:135.4959, maps:'https://maps.google.com/?q=Osaka+Station', gratuit:true },
+  { id:'o4', ville:'Osaka', type:'manhole', nom:'Manhole stamp — Osaka', lieu:'Office de tourisme Namba', note:'Tampons plaques d\'égout artistiques Osaka (poulpe takoyaki motif). Office tourisme Namba Walk B1.', lat:34.6687, lng:135.5017, maps:'https://maps.google.com/?q=Namba+Tourist+Information+Osaka', gratuit:true },
+  { id:'o5', ville:'Osaka', type:'rally', nom:'Dotonbori Stamp Rally', lieu:'Dotonbori — commerces participants', note:'Stamp rally saisonnier dans les boutiques Dotonbori. Chercher panneau 「スタンプラリー」. Souvent cadeau à la clé.', lat:34.6687, lng:135.5017, maps:'https://maps.google.com/?q=Dotonbori+Osaka', gratuit:true },
+  { id:'o6', ville:'Osaka', type:'kinen', nom:'Kinen stamp — Château d\'Osaka', lieu:'Château d\'Osaka, entrée principale', note:'Tampon souvenir à l\'entrée du château et au musée intérieur (4F). Gratuit avec billet.', lat:34.6873, lng:135.5259, maps:'https://maps.google.com/?q=Osaka+Castle', gratuit:true },
+
+  // ---- KOYASAN ----
+  { id:'k1', ville:'Kōyasan', type:'goshuin', nom:'Kongōbu-ji', lieu:'Temple principal Kōyasan', note:'Goshuin du temple fondé par Kōbō Daishi en 816. Calligraphie exceptionnelle. Incontournable.', lat:34.2136, lng:135.5851, maps:'https://maps.google.com/?q=Kongobuji+Koyasan', gratuit:false, prix:'~300¥' },
+  { id:'k2', ville:'Kōyasan', type:'goshuin', nom:'Okunoin', lieu:'Mausolée Okunoin — Kōyasan', note:'Goshuin du lieu le plus sacré de Kōyasan. Disponible au bureau Torodo Hall. Tôt le matin recommandé.', lat:34.2190, lng:135.5960, maps:'https://maps.google.com/?q=Okunoin+Koyasan', gratuit:false, prix:'~300¥' },
+  { id:'k3', ville:'Kōyasan', type:'goshuin', nom:'Danjo Garan', lieu:'Complexe rituel Danjo Garan', note:'Goshuin de la pagode Konpon Daito (rouge). Bureau dans l\'enceinte du complexe.', lat:34.2136, lng:135.5800, maps:'https://maps.google.com/?q=Danjo+Garan+Koyasan', gratuit:false, prix:'~300¥' },
+  { id:'k4', ville:'Kōyasan', type:'kinen', nom:'Kinen stamp — Kōyasan', lieu:'Office tourisme Kōyasan', note:'Tampon souvenir de Kōyasan disponible à l\'office de tourisme près de la gare du téléphérique.', lat:34.2136, lng:135.5851, maps:'https://maps.google.com/?q=Koyasan+Tourist+Information', gratuit:true },
+
+  // ---- KII / NACHIKATSUURA ----
+  { id:'ki1', ville:'Kii / Nachikatsuura', type:'goshuin', nom:'Kumano Nachi Taisha', lieu:'Sanctuaire Kumano Nachi Taisha', note:'L\'un des 3 Grands Sanctuaires Kumano. Goshuin avec les chutes Nachi en motif. UNESCO. Extraordinaire.', lat:33.6686, lng:135.8904, maps:'https://maps.google.com/?q=Kumano+Nachi+Taisha', gratuit:false, prix:'~300¥' },
+  { id:'ki2', ville:'Kii / Nachikatsuura', type:'goshuin', nom:'Seiganto-ji', lieu:'Temple bouddhiste Seiganto-ji', note:'Temple côte à côte avec Nachi Taisha. Double goshuin possible (sanctuaire shinto + temple bouddhiste). Rare combinaison.', lat:33.6680, lng:135.8910, maps:'https://maps.google.com/?q=Seigantoji+Nachisan', gratuit:false, prix:'~300¥' },
+  { id:'ki3', ville:'Kii / Nachikatsuura', type:'goshuin', nom:'Kumano Hayatama Taisha', lieu:'Shingu — Sanctuaire Hayatama', note:'2e des 3 grands sanctuaires Kumano. En centre-ville de Shingū. Goshuin sobre et élégant.', lat:33.7266, lng:135.9869, maps:'https://maps.google.com/?q=Kumano+Hayatama+Taisha', gratuit:false, prix:'~300¥' },
+  { id:'ki4', ville:'Kii / Nachikatsuura', type:'eki', nom:'Eki stamp — Kii-Katsuura', lieu:'Gare JR Kii-Katsuura', note:'Tampon JR avec motif thon / chutes Nachi. Guichet ou boîte libre-service sur le quai.', lat:33.6285, lng:135.9420, maps:'https://maps.google.com/?q=Kii-Katsuura+Station', gratuit:true },
+  { id:'ki5', ville:'Kii / Nachikatsuura', type:'manhole', nom:'Manhole stamp — Nachikatsuura', lieu:'Office tourisme Nachikatsuura', note:'Plaque d\'égout avec motif chutes de Nachi. L\'une des plus belles du Japon.', lat:33.6285, lng:135.9420, maps:'https://maps.google.com/?q=Nachikatsuura+Tourist+Office', gratuit:true },
+
+  // ---- KYOTO ----
+  { id:'ky1', ville:'Kyoto', type:'goshuin', nom:'Fushimi Inari Taisha', lieu:'Fushimi Inari — milliers de torii', note:'Goshuin du sanctuaire aux 10 000 torii rouges. Bureau à l\'entrée principale. Très demandé — y aller tôt.', lat:34.9671, lng:135.7726, maps:'https://maps.google.com/?q=Fushimi+Inari+Taisha+Kyoto', gratuit:false, prix:'~300¥' },
+  { id:'ky2', ville:'Kyoto', type:'goshuin', nom:'Kinkaku-ji', lieu:'Temple du Pavillon d\'Or', note:'Goshuin doré sur fond blanc. Très populaire. File d\'attente possible mais rapide.', lat:35.0394, lng:135.7292, maps:'https://maps.google.com/?q=Kinkakuji+Kyoto', gratuit:false, prix:'~300¥' },
+  { id:'ky3', ville:'Kyoto', type:'goshuin', nom:'Ryōan-ji', lieu:'Temple du Jardin de pierres', note:'Goshuin minimaliste, à l\'image du jardin zen. Bureau à la sortie.', lat:35.0344, lng:135.7182, maps:'https://maps.google.com/?q=Ryoanji+Kyoto', gratuit:false, prix:'~300¥' },
+  { id:'ky4', ville:'Kyoto', type:'goshuin', nom:'Ginkaku-ji', lieu:'Temple du Pavillon d\'Argent', note:'Goshuin sobre et raffiné. Temple de la philosophie Higashiyama.', lat:35.0270, lng:135.7985, maps:'https://maps.google.com/?q=Ginkakuji+Kyoto', gratuit:false, prix:'~300¥' },
+  { id:'ky5', ville:'Kyoto', type:'eki', nom:'Eki stamp — Kyoto', lieu:'Gare JR Kyoto (niveau B1)', note:'Tampon JR Kyoto avec motif pagode. Boîte libre-service côté Shinkansen.', lat:34.9858, lng:135.7588, maps:'https://maps.google.com/?q=Kyoto+Station', gratuit:true },
+  { id:'ky6', ville:'Kyoto', type:'manhole', nom:'Manhole stamp — Kyoto', lieu:'Office tourisme Kyoto Tower', note:'Tampons manhole Kyoto (motif cerisiers + pagode). Au pied de Kyoto Tower, en face de la gare.', lat:34.9879, lng:135.7588, maps:'https://maps.google.com/?q=Kyoto+Tower+Tourist+Info', gratuit:true },
+  { id:'ky7', ville:'Kyoto', type:'rally', nom:'Arashiyama Stamp Rally', lieu:'Quartier Arashiyama', note:'Stamp rally dans les boutiques et temples d\'Arashiyama. Panneau 「竹林スタンプ」. Carte dispo à l\'entrée du quartier.', lat:35.0094, lng:135.6689, maps:'https://maps.google.com/?q=Arashiyama+Kyoto', gratuit:true },
+
+  // ---- TAKAMATSU ----
+  { id:'tm1', ville:'Takamatsu', type:'goshuin', nom:'Kotohira-gu (Kompira-san)', lieu:'Sanctuaire Kotohira — 1368 marches', note:'Sanctuaire des marins et voyageurs. Goshuin disponible en haut des 785 premières marches (bureau principal).', lat:34.1856, lng:133.8128, maps:'https://maps.google.com/?q=Kotohiragu+Shrine', gratuit:false, prix:'~300¥' },
+  { id:'tm2', ville:'Takamatsu', type:'goshuin', nom:'Zentsu-ji', lieu:'Temple 75 — Shikoku 88 temples', note:'Temple natal de Kōbō Daishi, le plus grand des 88 temples du pèlerinage Shikoku. Goshuin spécial pèlerin.', lat:34.2183, lng:133.7766, maps:'https://maps.google.com/?q=Zentsoji+Temple+Zentsuji', gratuit:false, prix:'~300¥' },
+  { id:'tm3', ville:'Takamatsu', type:'eki', nom:'Eki stamp — Takamatsu', lieu:'Gare JR Takamatsu', note:'Tampon avec motif udon (spécialité locale) et mer de Seto. Guichet principal.', lat:34.3483, lng:134.0488, maps:'https://maps.google.com/?q=Takamatsu+Station', gratuit:true },
+  { id:'tm4', ville:'Takamatsu', type:'kinen', nom:'Kinen stamp — Ritsurin Garden', lieu:'Jardin Ritsurin — Takamatsu', note:'L\'un des plus beaux jardins du Japon. Tampon souvenir à l\'entrée principale (500¥ entrée).', lat:34.3310, lng:134.0470, maps:'https://maps.google.com/?q=Ritsurin+Garden+Takamatsu', gratuit:false, prix:'Avec billet ~500¥' },
+  { id:'tm5', ville:'Takamatsu', type:'manhole', nom:'Manhole stamp — Takamatsu', lieu:'Office tourisme gare Takamatsu', note:'Manhole Takamatsu avec motif mer intérieure. Office tourisme en face des quais.', lat:34.3483, lng:134.0488, maps:'https://maps.google.com/?q=Takamatsu+Tourist+Info', gratuit:true },
+
+  // ---- NAOSHIMA ----
+  { id:'na1', ville:'Naoshima', type:'kinen', nom:'Kinen stamp — Chichu Art Museum', lieu:'Chichu Art Museum', note:'Tampon artistique unique au musée Tadao Ando. Boutique à la sortie. Réservation obligatoire pour le musée.', lat:34.4573, lng:133.9967, maps:'https://maps.google.com/?q=Chichu+Art+Museum+Naoshima', gratuit:false, prix:'Avec billet ~2060¥' },
+  { id:'na2', ville:'Naoshima', type:'rally', nom:'Art House Project stamp', lieu:'Maisons d\'art Naoshima — Honmura', note:'Stamp rally entre les 7 maisons d\'art (Minamidera, Kadoya...). Carte disponible à l\'accueil Honmura. Chaque maison = 1 tampon.', lat:34.4632, lng:134.0021, maps:'https://maps.google.com/?q=Art+House+Project+Naoshima', gratuit:false, prix:'Pass ~1050¥' },
+  { id:'na3', ville:'Naoshima', type:'eki', nom:'Ferry stamp — Naoshima', lieu:'Terminal ferry Miyanoura', note:'Tampon souvenir au terminal ferry. Boutique d\'art à l\'arrivée. Gratuit.', lat:34.4740, lng:133.9982, maps:'https://maps.google.com/?q=Miyanoura+Port+Naoshima', gratuit:true },
+
+  // ---- MATSUYAMA ----
+  { id:'ma1', ville:'Matsuyama', type:'goshuin', nom:'Ishite-ji — Temple 51', lieu:'Temple Ishite-ji — Shikoku 88', note:'Temple emblématique du pèlerinage Shikoku 88. Architecture remarquable. Goshuin du pèlerinage.', lat:33.8508, lng:132.8015, maps:'https://maps.google.com/?q=Ishiteji+Temple+Matsuyama', gratuit:false, prix:'~300¥' },
+  { id:'ma2', ville:'Matsuyama', type:'kinen', nom:'Kinen stamp — Château de Matsuyama', lieu:'Château de Matsuyama (téléphérique)', note:'L\'un des 12 châteaux originaux du Japon. Tampon à l\'entrée du château. Vue panoramique.', lat:33.8454, lng:132.7658, maps:'https://maps.google.com/?q=Matsuyama+Castle', gratuit:false, prix:'Avec billet ~520¥' },
+  { id:'ma3', ville:'Matsuyama', type:'kinen', nom:'Kinen stamp — Dōgo Onsen', lieu:'Dōgo Onsen Honkan', note:'Le plus ancien onsen du Japon. Tampon souvenir à la boutique de l\'entrée principale.', lat:33.8526, lng:132.7853, maps:'https://maps.google.com/?q=Dogo+Onsen+Honkan', gratuit:true },
+  { id:'ma4', ville:'Matsuyama', type:'eki', nom:'Eki stamp — Matsuyama', lieu:'Gare JR Matsuyama', note:'Tampon JR avec motif château et tram. Au guichet principal.', lat:33.8383, lng:132.7657, maps:'https://maps.google.com/?q=Matsuyama+Station', gratuit:true },
+  { id:'ma5', ville:'Matsuyama', type:'manhole', nom:'Manhole stamp — Matsuyama', lieu:'Office tourisme Matsuyama', note:'Manhole avec motif tram et château. Office tourisme en face de la gare.', lat:33.8383, lng:132.7657, maps:'https://maps.google.com/?q=Matsuyama+Tourist+Info', gratuit:true },
+
+  // ---- BEPPU ----
+  { id:'be1', ville:'Beppu', type:'kinen', nom:'Kinen stamp — Hells Beppu', lieu:'Umi Jigoku (Hell de la mer)', note:'Stamp rally des 8 hells de Beppu. Tampon différent à chaque hell. Pass ~2200¥ pour les 7 principaux.', lat:33.3313, lng:131.4960, maps:'https://maps.google.com/?q=Umi+Jigoku+Beppu', gratuit:false, prix:'Avec billet' },
+  { id:'be2', ville:'Beppu', type:'eki', nom:'Eki stamp — Beppu', lieu:'Gare JR Beppu', note:'Tampon avec motif vapeur des sources chaudes. Guichet principal ou boîte libre-service.', lat:33.2847, lng:131.4912, maps:'https://maps.google.com/?q=Beppu+Station', gratuit:true },
+  { id:'be3', ville:'Beppu', type:'manhole', nom:'Manhole stamp — Beppu', lieu:'Office tourisme gare Beppu', note:'Manhole avec vapeur d\'onsen et motif Oita. Office tourisme niveau 1 côté est de la gare.', lat:33.2847, lng:131.4912, maps:'https://maps.google.com/?q=Beppu+Tourist+Info', gratuit:true },
+
+  // ---- MIYAZAKI ----
+  { id:'mi1', ville:'Miyazaki', type:'goshuin', nom:'Miyazaki Jingu', lieu:'Grand sanctuaire Miyazaki', note:'Sanctuaire dédié à l\'Empereur Jimmu, fondateur légendaire du Japon. Forêt imposante. Goshuin sobre.', lat:31.9352, lng:131.4280, maps:'https://maps.google.com/?q=Miyazaki+Jingu', gratuit:false, prix:'~300¥' },
+  { id:'mi2', ville:'Miyazaki', type:'eki', nom:'Eki stamp — Miyazaki', lieu:'Gare JR Miyazaki', note:'Tampon avec motif plage et palmiers (atmosphère tropicale de Miyazaki). Guichet principal.', lat:31.9124, lng:131.4228, maps:'https://maps.google.com/?q=Miyazaki+Station', gratuit:true },
+  { id:'mi3', ville:'Miyazaki', type:'kinen', nom:'Kinen stamp — Aoshima', lieu:'Île d\'Aoshima et sanctuaire', note:'Île volcanique unique entourée de formations rocheuses "lavabo du diable". Tampon au sanctuaire sur l\'île.', lat:31.7901, lng:131.4740, maps:'https://maps.google.com/?q=Aoshima+Shrine+Miyazaki', gratuit:true },
+
+  // ---- NAGASAKI ----
+  { id:'ng1', ville:'Nagasaki', type:'goshuin', nom:'Suwa Jinja', lieu:'Grand sanctuaire Suwa — Nagasaki', note:'Principal sanctuaire de Nagasaki. Festival Okunchi (octobre) légendaire. Goshuin élaboré.', lat:32.7559, lng:129.8699, maps:'https://maps.google.com/?q=Suwa+Jinja+Nagasaki', gratuit:false, prix:'~300¥' },
+  { id:'ng2', ville:'Nagasaki', type:'kinen', nom:'Kinen stamp — Parc de la Paix', lieu:'Peace Park Nagasaki', note:'Tampon souvenir au musée de la bombe atomique. Symbole fort. Musée ~200¥.', lat:32.7747, lng:129.8646, maps:'https://maps.google.com/?q=Nagasaki+Peace+Park', gratuit:false, prix:'Avec billet musée' },
+  { id:'ng3', ville:'Nagasaki', type:'eki', nom:'Eki stamp — Nagasaki', lieu:'Gare JR Nagasaki', note:'Tampon avec motif église Oura et lanterne (Chinatown). Guichet principal.', lat:32.7441, lng:129.8735, maps:'https://maps.google.com/?q=Nagasaki+Station', gratuit:true },
+  { id:'ng4', ville:'Nagasaki', type:'manhole', nom:'Manhole stamp — Nagasaki', lieu:'Office tourisme gare Nagasaki', note:'Manhole avec motif lanterne et bateau (héritage hollandais Dejima). Office tourisme niveau 1.', lat:32.7441, lng:129.8735, maps:'https://maps.google.com/?q=Nagasaki+Tourist+Info', gratuit:true },
+  { id:'ng5', ville:'Nagasaki', type:'rally', nom:'Glover Garden stamp rally', lieu:'Glover Garden — Nagasaki', note:'Stamp rally dans le jardin Glover (maisons coloniales occidentales). 4 tampons différents selon les bâtiments.', lat:32.7360, lng:129.8694, maps:'https://maps.google.com/?q=Glover+Garden+Nagasaki', gratuit:false, prix:'Avec billet ~620¥' },
+
+  // ---- FUKUOKA ----
+  { id:'fu1', ville:'Fukuoka', type:'goshuin', nom:'Dazaifu Tenman-gu', lieu:'Sanctuaire Dazaifu (30min de Fukuoka)', note:'Sanctuaire du dieu de l\'apprentissage. Très beau goshuin rouge et or. Plum blossom motif.', lat:33.5218, lng:130.6960, maps:'https://maps.google.com/?q=Dazaifu+Tenmangu', gratuit:false, prix:'~300¥' },
+  { id:'fu2', ville:'Fukuoka', type:'goshuin', nom:'Kushida Jinja', lieu:'Sanctuaire Kushida — Hakata', note:'Sanctuaire gardien de Fukuoka. Goshuin avec motif Yamakasa (festival de chars). En plein cœur d\'Hakata.', lat:33.5993, lng:130.4133, maps:'https://maps.google.com/?q=Kushida+Shrine+Fukuoka', gratuit:false, prix:'~300¥' },
+  { id:'fu3', ville:'Fukuoka', type:'eki', nom:'Eki stamp — Hakata', lieu:'Gare JR Hakata', note:'Tampon JR Hakata avec motif ramen et Yamakasa. Boîte libre-service côté Shinkansen.', lat:33.5904, lng:130.4208, maps:'https://maps.google.com/?q=Hakata+Station', gratuit:true },
+  { id:'fu4', ville:'Fukuoka', type:'manhole', nom:'Manhole stamp — Fukuoka', lieu:'Canal City Hakata / Office tourisme', note:'Manhole avec motif mer et festival Yamakasa. Plusieurs points de collecte dans Hakata.', lat:33.5904, lng:130.4208, maps:'https://maps.google.com/?q=Canal+City+Hakata', gratuit:true },
+
+  // ---- HIROSHIMA ----
+  { id:'hi1', ville:'Hiroshima', type:'goshuin', nom:'Itsukushima Jinja — Miyajima', lieu:'Sanctuaire Itsukushima (île Miyajima)', note:'Torii flottant sur mer. L\'un des goshuin les plus beaux du Japon. Prenez le ferry depuis Hiroshima.', lat:34.2960, lng:132.3193, maps:'https://maps.google.com/?q=Itsukushima+Shrine+Miyajima', gratuit:false, prix:'~300¥' },
+  { id:'hi2', ville:'Hiroshima', type:'kinen', nom:'Kinen stamp — Mémorial Paix', lieu:'Peace Memorial Museum — Hiroshima', note:'Tampon au musée du mémorial. Moment solennel. Musée ~200¥.', lat:34.3955, lng:132.4530, maps:'https://maps.google.com/?q=Hiroshima+Peace+Memorial+Museum', gratuit:false, prix:'Avec billet ~200¥' },
+  { id:'hi3', ville:'Hiroshima', type:'eki', nom:'Eki stamp — Hiroshima', lieu:'Gare JR Hiroshima', note:'Tampon avec motif dôme de la bombe et cerisiers. Guichet ou boîte libre-service.', lat:34.3963, lng:132.4754, maps:'https://maps.google.com/?q=Hiroshima+Station', gratuit:true },
+  { id:'hi4', ville:'Hiroshima', type:'eki', nom:'Eki stamp — Miyajima-guchi', lieu:'Gare JR Miyajima-guchi', note:'Tampon spécial avec motif torii flottant. Au guichet avant de prendre le ferry.', lat:34.3472, lng:132.3211, maps:'https://maps.google.com/?q=Miyajimaguchi+Station', gratuit:true },
+  { id:'hi5', ville:'Hiroshima', type:'manhole', nom:'Manhole stamp — Hiroshima', lieu:'Office tourisme gare Hiroshima', note:'Manhole avec motif cerisiers et dôme. Office tourisme dans la gare niveau 1.', lat:34.3963, lng:132.4754, maps:'https://maps.google.com/?q=Hiroshima+Tourist+Info', gratuit:true },
+
+  // ---- KANAZAWA ----
+  { id:'ka1', ville:'Kanazawa', type:'goshuin', nom:'Oyama Jinja', lieu:'Sanctuaire Oyama — Kanazawa', note:'Sanctuaire au portail unique mêlant styles japonais, néerlandais et gothique. Goshuin avec motif Kaga.', lat:36.5648, lng:136.6551, maps:'https://maps.google.com/?q=Oyama+Shrine+Kanazawa', gratuit:false, prix:'~300¥' },
+  { id:'ka2', ville:'Kanazawa', type:'kinen', nom:'Kinen stamp — Kenroku-en', lieu:'Jardin Kenroku-en — Kanazawa', note:'L\'un des 3 plus beaux jardins du Japon. Tampon souvenir à l\'entrée principale. Billet ~320¥.', lat:36.5616, lng:136.6617, maps:'https://maps.google.com/?q=Kenrokuen+Kanazawa', gratuit:false, prix:'Avec billet ~320¥' },
+  { id:'ka3', ville:'Kanazawa', type:'eki', nom:'Eki stamp — Kanazawa', lieu:'Gare JR Kanazawa (portail Tsuzumi-mon)', note:'Tampon avec motif tambour Tsuzumi (portail iconique de la gare). Boîte libre-service.', lat:36.5780, lng:136.6484, maps:'https://maps.google.com/?q=Kanazawa+Station', gratuit:true },
+  { id:'ka4', ville:'Kanazawa', type:'rally', nom:'Higashi Chaya stamp rally', lieu:'Quartier Higashi Chaya — Kanazawa', note:'Stamp rally dans le quartier des maisons de thé geisha. Boutiques de feuille d\'or participantes.', lat:36.5720, lng:136.6680, maps:'https://maps.google.com/?q=Higashi+Chaya+Kanazawa', gratuit:true },
+  { id:'ka5', ville:'Kanazawa', type:'manhole', nom:'Manhole stamp — Kanazawa', lieu:'Office tourisme gare Kanazawa', note:'Manhole Kanazawa avec motif feuille d\'or et crabe (Kaga). Office tourisme à droite de la sortie est.', lat:36.5780, lng:136.6484, maps:'https://maps.google.com/?q=Kanazawa+Tourist+Info', gratuit:true },
+
+  // ---- SHIRAKAWA-GO / TAKAYAMA ----
+  { id:'sh1', ville:'Shirakawa-gō / Takayama', type:'goshuin', nom:'Shirakawa Hachiman Jinja', lieu:'Sanctuaire Shirakawa — village gassho', note:'Sanctuaire au cœur du village UNESCO gassho-zukuri. Goshuin avec motif maisons à toit de chaume.', lat:36.2576, lng:136.9066, maps:'https://maps.google.com/?q=Shirakawa+Hachiman+Shrine', gratuit:false, prix:'~300¥' },
+  { id:'sh2', ville:'Shirakawa-gō / Takayama', type:'goshuin', nom:'Sakurayama Hachiman-gu', lieu:'Sanctuaire Sakurayama — Takayama', note:'Sanctuaire du festival de Takayama (classé UNESCO). Goshuin festif avec motif flotteur de festival.', lat:36.1477, lng:137.2538, maps:'https://maps.google.com/?q=Sakurayama+Hachimangu+Takayama', gratuit:false, prix:'~300¥' },
+  { id:'sh3', ville:'Shirakawa-gō / Takayama', type:'kinen', nom:'Kinen stamp — Takayama Jinya', lieu:'Takayama Jinya (bureau gouvernemental)', note:'Seul bureau gouvernemental Edo encore intact au Japon. Tampon à l\'entrée. ~430¥.', lat:36.1393, lng:137.2539, maps:'https://maps.google.com/?q=Takayama+Jinya', gratuit:false, prix:'Avec billet ~430¥' },
+  { id:'sh4', ville:'Shirakawa-gō / Takayama', type:'eki', nom:'Eki stamp — Takayama', lieu:'Gare JR Takayama', note:'Tampon avec motif Hida no Sato (village historique) et Alpes japonaises. Guichet principal.', lat:36.1453, lng:137.2520, maps:'https://maps.google.com/?q=Takayama+Station', gratuit:true },
+  { id:'sh5', ville:'Shirakawa-gō / Takayama', type:'manhole', nom:'Manhole stamp — Takayama', lieu:'Office tourisme Takayama', note:'Manhole avec motif festival Takayama Matsuri (flotteur de chars). Office tourisme face à la gare.', lat:36.1453, lng:137.2520, maps:'https://maps.google.com/?q=Takayama+Tourist+Info', gratuit:true },
+
+  // ---- MATSUMOTO / KAMIKOCHI ----
+  { id:'mc1', ville:'Matsumoto / Kamikōchi', type:'kinen', nom:'Kinen stamp — Château de Matsumoto', lieu:'Château de Matsumoto (Corbeau noir)', note:'L\'un des 4 trésors nationaux châteaux du Japon. Tampon à l\'entrée principale. Très beau carnet dispo.', lat:36.2381, lng:137.9719, maps:'https://maps.google.com/?q=Matsumoto+Castle', gratuit:false, prix:'Avec billet ~700¥' },
+  { id:'mc2', ville:'Matsumoto / Kamikōchi', type:'kinen', nom:'Kinen stamp — Kamikōchi', lieu:'Kappa Bridge — Kamikōchi', note:'Tampon souvenir à l\'office de tourisme de Kamikōchi (bus obligatoire depuis Sawando). Motif Alpes japonaises.', lat:36.2432, lng:137.6472, maps:'https://maps.google.com/?q=Kappa+Bridge+Kamikochi', gratuit:true },
+  { id:'mc3', ville:'Matsumoto / Kamikōchi', type:'eki', nom:'Eki stamp — Matsumoto', lieu:'Gare JR Matsumoto', note:'Tampon avec motif château noir et Alpes. Boîte libre-service sur le quai ou au guichet.', lat:36.2316, lng:137.9667, maps:'https://maps.google.com/?q=Matsumoto+Station', gratuit:true },
+  { id:'mc4', ville:'Matsumoto / Kamikōchi', type:'goshuin', nom:'Matsumoto Jinja', lieu:'Sanctuaire Matsumoto', note:'Sanctuaire fondateur de la ville de Matsumoto. Goshuin discret mais authentique.', lat:36.2439, lng:137.9704, maps:'https://maps.google.com/?q=Matsumoto+Shrine', gratuit:false, prix:'~300¥' },
+
+  // ---- TOKYO ----
+  { id:'to1', ville:'Tokyo', type:'goshuin', nom:'Meiji Jingu', lieu:'Sanctuaire Meiji — Harajuku', note:'Sanctuaire impérial dans une forêt de 100 000 arbres. Goshuin majestueux, calligraphie soignée. Très accessible.', lat:35.6764, lng:139.6993, maps:'https://maps.google.com/?q=Meiji+Shrine+Tokyo', gratuit:false, prix:'~500¥' },
+  { id:'to2', ville:'Tokyo', type:'goshuin', nom:'Senso-ji', lieu:'Temple Senso-ji — Asakusa', note:'Le temple le plus visité du Japon. Goshuin disponible toute la journée. File d\'attente possible.', lat:35.7147, lng:139.7967, maps:'https://maps.google.com/?q=Sensoji+Temple+Asakusa', gratuit:false, prix:'~300¥' },
+  { id:'to3', ville:'Tokyo', type:'eki', nom:'Eki stamp — Tokyo', lieu:'Gare JR Tokyo (guichet Marunouchi)', note:'Tampon avec motif gare Marunouchi (rouge brique, 1914). Boîte libre-service quai Shinkansen.', lat:35.6812, lng:139.7671, maps:'https://maps.google.com/?q=Tokyo+Station', gratuit:true },
+  { id:'to4', ville:'Tokyo', type:'eki', nom:'Eki stamp — Shinjuku', lieu:'Gare JR Shinjuku', note:'La gare la plus fréquentée au monde. Tampon spécial avec motif Tokyo skyline. Côté ouest niveau 1.', lat:35.6905, lng:139.7004, maps:'https://maps.google.com/?q=Shinjuku+Station', gratuit:true },
+  { id:'to5', ville:'Tokyo', type:'manhole', nom:'Manhole stamp — Tokyo', lieu:'Tokyo Tourist Info — Tokyo Station', note:'Tampons manhole Tokyo (motif cerisiers + Fuji). Tourist Info dans la gare Tokyo, sortie Marunouchi.', lat:35.6812, lng:139.7671, maps:'https://maps.google.com/?q=Tokyo+Station+Tourist+Info', gratuit:true },
+  { id:'to6', ville:'Tokyo', type:'rally', nom:'Stamp rally teamLab Planets', lieu:'teamLab Planets — Toyosu', note:'Stamp souvenir à la sortie de teamLab Planets. Inclus dans la visite. Réservation obligatoire.', lat:35.6501, lng:139.7856, maps:'https://maps.google.com/?q=teamLab+Planets+Tokyo', gratuit:false, prix:'Avec billet ~3200¥' },
+  { id:'to7', ville:'Tokyo', type:'kinen', nom:'Kinen stamp — Yayoi Kusama Museum', lieu:'Yayoi Kusama Museum — Shinjuku', note:'Stamp souvenir à la boutique. Expo jusqu\'au 30 août 2026. Réservation obligatoire.', lat:35.7076, lng:139.7263, maps:'https://maps.google.com/?q=Yayoi+Kusama+Museum+Tokyo', gratuit:false, prix:'Avec billet ~1100¥' },
+];
+
+// =============================================
+// STATE
+// =============================================
+let activeFilter = 'all';
+let activeTab = 'list';
+let map, userMarker;
+const STORAGE_KEY = 'tampons_done_2026';
+
+function getDone() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) { return {}; }
+}
+function saveDone(done) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(done)); } catch(e) {}
+}
+
+// =============================================
+// RENDER
+// =============================================
+function getFiltered() {
+  const done = getDone();
+  return TAMPONS.filter(t => {
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'done') return done[t.id];
+    return t.type === activeFilter;
+  });
+}
+
+function typeLabel(type) {
+  const map = { goshuin:'🔴 Goshuin', eki:'🔵 Eki stamp', manhole:'🟣 Manhole', rally:'🟠 Stamp rally', kinen:'🟢 Kinen' };
+  return map[type] || type;
+}
+function typeClass(type) {
+  return 'type-' + type;
+}
+
+function renderList() {
+  const done = getDone();
+  const filtered = getFiltered();
+  const listEl = document.getElementById('list-view');
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty">Aucun tampon dans cette catégorie.</div>';
+    return;
+  }
+
+  // Group by ville
+  const villes = {};
+  filtered.forEach(t => {
+    if (!villes[t.ville]) villes[t.ville] = [];
+    villes[t.ville].push(t);
+  });
+
+  let html = '';
+  Object.entries(villes).forEach(([ville, items]) => {
+    const doneCount = items.filter(t => done[t.id]).length;
+    html += '<div class="city-section">';
+    html += '<div class="city-header" onclick="toggleCity(\'' + ville.replace(/'/g,"\\'") + '\')">';
+    html += '<span class="city-name">📍 ' + ville + '</span>';
+    html += '<span class="city-count">' + doneCount + '/' + items.length + ' &nbsp;<span class="city-toggle" id="toggle-' + ville.replace(/[^a-zA-Z]/g,'_') + '">▼</span></span>';
+    html += '</div>';
+    html += '<div class="city-body" id="city-' + ville.replace(/[^a-zA-Z]/g,'_') + '">';
+    items.forEach(t => {
+      const isDone = done[t.id];
+      html += '<div class="stamp-card' + (isDone ? ' done' : '') + '" id="card-' + t.id + '">';
+      html += '<div class="stamp-check' + (isDone ? ' checked' : '') + '" onclick="toggleDone(\'' + t.id + '\')">' + (isDone ? '✓' : '') + '</div>';
+      html += '<div class="stamp-info">';
+      html += '<div class="stamp-top"><span class="stamp-type ' + typeClass(t.type) + '">' + typeLabel(t.type) + '</span></div>';
+      html += '<div class="stamp-name">' + t.nom + '</div>';
+      html += '<div class="stamp-place">' + t.lieu + '</div>';
+      html += '<div class="stamp-note">' + t.note + '</div>';
+      html += '<div class="stamp-tags">';
+      html += '<span class="stamp-tag">' + (t.gratuit ? '🆓 Gratuit' : '💰 ' + (t.prix || 'Payant')) + '</span>';
+      html += '</div>';
+      html += '<div class="stamp-actions">';
+      html += '<a href="' + t.maps + '" target="_blank" class="stamp-btn btn-maps">📍 Maps</a>';
+      html += '</div>';
+      html += '</div></div>';
+    });
+    html += '</div></div>';
+  });
+
+  listEl.innerHTML = html;
+  updateProgress();
+}
+
+function toggleCity(ville) {
+  const key = ville.replace(/[^a-zA-Z]/g,'_');
+  const body = document.getElementById('city-' + key);
+  const tog = document.getElementById('toggle-' + key);
+  if (!body) return;
+  const collapsed = body.classList.toggle('collapsed');
+  if (tog) tog.textContent = collapsed ? '▶' : '▼';
+}
+
+function toggleDone(id) {
+  const done = getDone();
+  done[id] = !done[id];
+  if (!done[id]) delete done[id];
+  saveDone(done);
+  renderList();
+  if (activeTab === 'map') renderMap();
+  renderStats();
+}
+
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+  if (activeTab === 'map') renderMap();
+}
+
+function updateProgress() {
+  const done = getDone();
+  const total = TAMPONS.length;
+  const doneCount = Object.keys(done).filter(k => done[k]).length;
+  const pct = total > 0 ? Math.round(doneCount / total * 100) : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = doneCount + ' tampon' + (doneCount>1?'s':'') + ' collecté' + (doneCount>1?'s':'') + ' sur ' + total;
+  document.getElementById('total-done').textContent = doneCount + ' / ' + total;
+}
+
+// =============================================
+// MAP
+// =============================================
+function initMap() {
+  if (map) return;
+  map = L.map('map').setView([35.0, 135.5], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 18
+  }).addTo(map);
+  renderMap();
+}
+
+function renderMap() {
+  if (!map) return;
+  const done = getDone();
+  map.eachLayer(l => { if (l instanceof L.Marker && l !== userMarker) map.removeLayer(l); });
+
+  const filtered = getFiltered();
+  filtered.forEach(t => {
+    if (!t.lat || !t.lng) return;
+    const isDone = done[t.id];
+    const colors = { goshuin:'#c0392b', eki:'#1a6b8a', manhole:'#6b3fa0', rally:'#d4580a', kinen:'#2d6a4f' };
+    const color = isDone ? '#888' : (colors[t.type] || '#333');
+    const icon = L.divIcon({
+      html: '<div style="background:' + color + ';width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);font-size:13px;">' + (isDone?'✓':'🔴'.replace('🔴',t.type==='eki'?'🔵':t.type==='manhole'?'🟣':t.type==='rally'?'🟠':t.type==='kinen'?'🟢':'⛩')) + '</span></div>',
+      className:'', iconSize:[28,28], iconAnchor:[14,28]
+    });
+    const m = L.marker([t.lat, t.lng], {icon}).addTo(map);
+    m.bindPopup(
+      '<div class="popup-type ' + typeClass(t.type) + '">' + typeLabel(t.type) + '</div>' +
+      '<div class="popup-name">' + t.nom + '</div>' +
+      '<div style="font-size:11px;color:#888;margin-bottom:4px;">' + t.lieu + '</div>' +
+      '<a href="' + t.maps + '" target="_blank" class="popup-maps">📍 Ouvrir dans Maps →</a>'
+    );
+  });
+}
+
+function locateMe() {
+  const btn = document.getElementById('locate-btn');
+  btn.classList.add('locating');
+  btn.textContent = '⏳ Localisation...';
+  if (!navigator.geolocation) { alert('Géolocalisation non disponible'); btn.classList.remove('locating'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      if (userMarker) map.removeLayer(userMarker);
+      const icon = L.divIcon({
+        html: '<div style="width:16px;height:16px;background:#007aff;border-radius:50%;border:3px solid white;box-shadow:0 0 0 3px rgba(0,122,255,0.3);"></div>',
+        className:'', iconSize:[16,16], iconAnchor:[8,8]
+      });
+      userMarker = L.marker([lat, lng], {icon}).addTo(map);
+      map.setView([lat, lng], 13);
+      btn.textContent = '📍 Ma position';
+      btn.classList.remove('locating');
+    },
+    err => {
+      alert('Impossible de récupérer la position. Vérifiez les autorisations Safari.');
+      btn.textContent = '📍 Ma position';
+      btn.classList.remove('locating');
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+// =============================================
+// STATS
+// =============================================
+function renderStats() {
+  const done = getDone();
+  const types = ['goshuin','eki','manhole','rally','kinen'];
+  types.forEach(t => {
+    const total = TAMPONS.filter(x=>x.type===t).length;
+    const d = TAMPONS.filter(x=>x.type===t && done[x.id]).length;
+    document.getElementById('s-'+t).textContent = d + '/' + total;
+  });
+
+  // By city
+  const villes = {};
+  TAMPONS.forEach(t => {
+    if (!villes[t.ville]) villes[t.ville] = {total:0,done:0};
+    villes[t.ville].total++;
+    if (done[t.id]) villes[t.ville].done++;
+  });
+  let html = '';
+  Object.entries(villes).forEach(([ville,s]) => {
+    const pct = Math.round(s.done/s.total*100);
+    html += '<div style="margin-bottom:12px;">';
+    html += '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:4px;">';
+    html += '<span>📍 ' + ville + '</span><span style="color:var(--muted);">' + s.done + '/' + s.total + '</span></div>';
+    html += '<div style="background:var(--line);border-radius:4px;height:6px;">';
+    html += '<div style="background:var(--green);width:' + pct + '%;height:6px;border-radius:4px;transition:width 0.4s;"></div></div></div>';
+  });
+  document.getElementById('stats-city-list').innerHTML = html;
+  updateProgress();
+}
+
+// =============================================
+// TABS
+// =============================================
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.remove('active'));
+  const tabs = ['list','map','stats'];
+  document.querySelectorAll('.tab')[tabs.indexOf(tab)].classList.add('active');
+
+  document.getElementById('list-view').style.display = tab==='list' ? 'block' : 'none';
+  document.getElementById('map-container').classList.toggle('visible', tab==='map');
+  document.getElementById('map').classList.toggle('visible', tab==='map');
+  document.getElementById('stats-view').style.display = tab==='stats' ? 'block' : 'none';
+  document.getElementById('filters-bar').style.display = tab==='stats' ? 'none' : 'flex';
+
+  if (tab==='map') { initMap(); setTimeout(()=>map.invalidateSize(),100); }
+  if (tab==='stats') renderStats();
+}
+
+// =============================================
+// INIT
+// =============================================
+renderList();
+renderStats();
+</script>
+</body>
+</html>
